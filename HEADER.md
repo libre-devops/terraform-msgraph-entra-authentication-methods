@@ -102,13 +102,22 @@ when SMS can be the whole sign-in.
   which this module leaves alone.
 - **Migration.** At `migrationComplete` the legacy MFA and self-service password reset policies stop
   applying. Set it once the methods here cover what they allowed.
-- **Not yet applied to a real tenant.** The plan-time tests prove what the module sends; they cannot
-  prove what Graph accepts. Run the minimal example against a test tenant first, and open an issue
-  with anything Graph refuses.
+- **At `default`, Microsoft runs the registration campaign.** It picks the method to suit what is on
+  (turning on passkeys moves it from Authenticator to passkeys) and ignores the snooze, so the module
+  sends only the state and `exclude_groups`.
 - **Permissions:** Microsoft Graph's `Policy.ReadWrite.AuthenticationMethod`. Signed in as a person,
   the Authentication Policy Administrator role is enough.
 - **Changes in the admin center are overwritten.** The next plan shows a change made by hand to a
   method the module manages, and the apply undoes it.
+
+## How Graph behaves
+
+Found on a live tenant in December 2026. The module works round both.
+
+| What Graph does | What you see | What the module does |
+| --------------- | ------------ | -------------------- |
+| Loses changes to different methods that arrive together | Every change answers 204, and two to four of five are lost | Changes one method at a time: each method is its own resource and waits for the one before |
+| Returns the passkey campaign method as `FIDO2`, whatever case is sent | A change on every plan | Sends `FIDO2` |
 
 ## Examples
 

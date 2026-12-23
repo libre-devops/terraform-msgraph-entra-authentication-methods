@@ -134,9 +134,10 @@ DESC
 variable "registration_campaign" {
   description = <<DESC
 The registration campaign, which prompts users at sign-in to set up a stronger method: state
-(default, enabled or disabled), method (microsoftAuthenticator or Fido2), snooze_days (0 to 14; 0
+(default, enabled or disabled), method (microsoftAuthenticator or fido2), snooze_days (0 to 14; 0
 prompts at every sign-in) and the groups it includes (all_users or group object ids) and excludes.
-Null leaves it as it is.
+At default Microsoft runs the campaign and picks the method, the snooze and who it includes, so only
+exclude_groups counts. Null leaves it as it is.
 DESC
   type = object({
     state          = string
@@ -153,8 +154,8 @@ DESC
   }
 
   validation {
-    condition     = var.registration_campaign == null || contains(["microsoftAuthenticator", "Fido2"], try(var.registration_campaign.method, ""))
-    error_message = "registration_campaign method must be microsoftAuthenticator or Fido2."
+    condition     = var.registration_campaign == null || contains(["microsoftauthenticator", "fido2"], lower(try(var.registration_campaign.method, "")))
+    error_message = "registration_campaign method must be microsoftAuthenticator or fido2."
   }
 
   validation {

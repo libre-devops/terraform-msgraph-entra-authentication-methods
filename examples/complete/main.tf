@@ -4,6 +4,8 @@ module "authentication_methods" {
   # Stronger methods on, nothing turned off: switching off a method in a shared test tenant can
   # lock its test users out. The module README shows turning SMS and voice off.
   methods = {
+    email = { enabled = true }
+
     fido2 = {
       enabled                   = true
       self_service_registration = true
@@ -15,6 +17,8 @@ module "authentication_methods" {
       show_app_name       = "enabled"
       show_location       = "enabled"
     }
+
+    software_oath = { enabled = true }
 
     # One-time passes for onboarding and recovery, an hour by default and never more than eight.
     temporary_access_pass = {

@@ -20,4 +20,11 @@ Microsoft. It turns nothing off, since switching off a method in a shared test t
 test users out: see the module README for that. Destroying it leaves the methods as applied: run it
 in a test tenant.
 
+To see how it behaves:
+
+1. Apply it, and plan again: no changes. The methods are written one after another.
+2. Change `maximum_lifetime_minutes` to `240`: the plan changes that one method.
+3. Change the pass length in the admin center, and plan: Terraform shows it and puts it back.
+4. Remove a method, and plan: it leaves the state and keeps its settings in the tenant.
+
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)

@@ -29,7 +29,7 @@ run "nothing_by_default" {
   command = plan
 
   assert {
-    condition     = length(msgraph_update_resource.method) + length(msgraph_update_resource.policy) + length(data.msgraph_resource.methods_policy) == 0
+    condition     = length(msgraph_update_resource.email) + length(msgraph_update_resource.fido2) + length(msgraph_update_resource.hardware_oath) + length(msgraph_update_resource.microsoft_authenticator) + length(msgraph_update_resource.sms) + length(msgraph_update_resource.software_oath) + length(msgraph_update_resource.temporary_access_pass) + length(msgraph_update_resource.voice) + length(msgraph_update_resource.x509_certificate) + length(msgraph_update_resource.policy) + length(data.msgraph_resource.methods_policy) == 0
     error_message = "With nothing set, nothing should be read or written."
   }
 }
@@ -48,12 +48,12 @@ run "passkeys_on_for_everyone" {
   }
 
   assert {
-    condition     = msgraph_update_resource.method["Fido2"].url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/Fido2"
+    condition     = msgraph_update_resource.fido2[0].url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/Fido2"
     error_message = "The method should be written to its own configuration."
   }
 
   assert {
-    condition = jsonencode(msgraph_update_resource.method["Fido2"].body) == jsonencode({
+    condition = jsonencode(msgraph_update_resource.fido2[0].body) == jsonencode({
       "@odata.type"                    = "#microsoft.graph.fido2AuthenticationMethodConfiguration"
       state                            = "enabled"
       includeTargets                   = [{ id = "all_users", targetType = "group" }]
@@ -87,17 +87,17 @@ run "authenticator_targets_carry_the_mode" {
   }
 
   assert {
-    condition     = msgraph_update_resource.method["MicrosoftAuthenticator"].body.includeTargets == [{ id = "11111111-1111-1111-1111-111111111111", targetType = "group", authenticationMode = "push" }]
+    condition     = msgraph_update_resource.microsoft_authenticator[0].body.includeTargets == [{ id = "11111111-1111-1111-1111-111111111111", targetType = "group", authenticationMode = "push" }]
     error_message = "An Authenticator target should carry the authentication mode."
   }
 
   assert {
-    condition     = msgraph_update_resource.method["MicrosoftAuthenticator"].body.excludeTargets == [{ id = "22222222-2222-2222-2222-222222222222", targetType = "group" }]
+    condition     = msgraph_update_resource.microsoft_authenticator[0].body.excludeTargets == [{ id = "22222222-2222-2222-2222-222222222222", targetType = "group" }]
     error_message = "Excluded groups should be sent."
   }
 
   assert {
-    condition     = msgraph_update_resource.method["MicrosoftAuthenticator"].body.featureSettings.displayLocationInformationRequiredState.state == "enabled" && msgraph_update_resource.method["MicrosoftAuthenticator"].body.featureSettings.displayAppInformationRequiredState.excludeTarget.id == "00000000-0000-0000-0000-000000000000"
+    condition     = msgraph_update_resource.microsoft_authenticator[0].body.featureSettings.displayLocationInformationRequiredState.state == "enabled" && msgraph_update_resource.microsoft_authenticator[0].body.featureSettings.displayAppInformationRequiredState.excludeTarget.id == "00000000-0000-0000-0000-000000000000"
     error_message = "Both display settings should be sent, excluding nobody."
   }
 }
@@ -110,7 +110,7 @@ run "authenticator_without_display_settings_leaves_them" {
   }
 
   assert {
-    condition     = !can(msgraph_update_resource.method["MicrosoftAuthenticator"].body.featureSettings)
+    condition     = !can(msgraph_update_resource.microsoft_authenticator[0].body.featureSettings)
     error_message = "Display settings not given should not be sent."
   }
 }
@@ -131,7 +131,7 @@ run "sms_targets_carry_sign_in" {
   }
 
   assert {
-    condition     = msgraph_update_resource.method["Sms"].body.includeTargets == [{ id = "33333333-3333-3333-3333-333333333333", targetType = "group", isUsableForSignIn = true }]
+    condition     = msgraph_update_resource.sms[0].body.includeTargets == [{ id = "33333333-3333-3333-3333-333333333333", targetType = "group", isUsableForSignIn = true }]
     error_message = "An SMS target should carry whether it signs in."
   }
 
@@ -154,7 +154,7 @@ run "turning_off_with_a_reason_is_recorded" {
   }
 
   assert {
-    condition     = msgraph_update_resource.method["Sms"].body.state == "disabled" && output.disabled_reasons == { Sms = "Replaced by Authenticator" }
+    condition     = msgraph_update_resource.sms[0].body.state == "disabled" && output.disabled_reasons == { Sms = "Replaced by Authenticator" }
     error_message = "SMS should be turned off with its reason recorded."
   }
 
@@ -219,7 +219,7 @@ run "temporary_access_pass_settings" {
   }
 
   assert {
-    condition     = msgraph_update_resource.method["TemporaryAccessPass"].body.maximumLifetimeInMinutes == 480 && msgraph_update_resource.method["TemporaryAccessPass"].body.isUsableOnce == true
+    condition     = msgraph_update_resource.temporary_access_pass[0].body.maximumLifetimeInMinutes == 480 && msgraph_update_resource.temporary_access_pass[0].body.isUsableOnce == true
     error_message = "The pass settings should be sent."
   }
 }
@@ -288,6 +288,71 @@ run "registration_campaign_and_migration" {
       }
     }
     error_message = "The campaign and migration state should be sent in Graph's shape."
+  }
+}
+
+run "every_method_goes_to_its_own_configuration" {
+  command = plan
+
+  variables {
+    methods = {
+      email                   = { enabled = true }
+      fido2                   = { enabled = true }
+      hardware_oath           = { enabled = true }
+      microsoft_authenticator = { enabled = true }
+      sms                     = { enabled = true }
+      software_oath           = { enabled = true }
+      temporary_access_pass   = { enabled = true }
+      voice                   = { enabled = true }
+      x509_certificate        = { enabled = true }
+    }
+  }
+
+  assert {
+    condition = { for r in concat(
+      msgraph_update_resource.email, msgraph_update_resource.fido2, msgraph_update_resource.hardware_oath,
+      msgraph_update_resource.microsoft_authenticator, msgraph_update_resource.sms, msgraph_update_resource.software_oath,
+      msgraph_update_resource.temporary_access_pass, msgraph_update_resource.voice, msgraph_update_resource.x509_certificate,
+      ) : basename(r.url) => r.body["@odata.type"] } == {
+      Email                  = "#microsoft.graph.emailAuthenticationMethodConfiguration"
+      Fido2                  = "#microsoft.graph.fido2AuthenticationMethodConfiguration"
+      HardwareOath           = "#microsoft.graph.hardwareOathAuthenticationMethodConfiguration"
+      MicrosoftAuthenticator = "#microsoft.graph.microsoftAuthenticatorAuthenticationMethodConfiguration"
+      Sms                    = "#microsoft.graph.smsAuthenticationMethodConfiguration"
+      SoftwareOath           = "#microsoft.graph.softwareOathAuthenticationMethodConfiguration"
+      TemporaryAccessPass    = "#microsoft.graph.temporaryAccessPassAuthenticationMethodConfiguration"
+      Voice                  = "#microsoft.graph.voiceAuthenticationMethodConfiguration"
+      X509Certificate        = "#microsoft.graph.x509CertificateAuthenticationMethodConfiguration"
+    }
+    error_message = "Each method should be written once, to its own configuration, with its own type."
+  }
+
+  expect_failures = [check.phone_methods_are_visible]
+}
+
+run "a_campaign_microsoft_runs_is_left_to_it" {
+  command = plan
+
+  variables {
+    registration_campaign = { state = "default", exclude_groups = ["55555555-5555-5555-5555-555555555555"] }
+  }
+
+  assert {
+    condition     = msgraph_update_resource.policy[0].body.registrationEnforcement.authenticationMethodsRegistrationCampaign == { state = "default", excludeTargets = [{ id = "55555555-5555-5555-5555-555555555555", targetType = "group" }] }
+    error_message = "At default Microsoft picks the method and the snooze, so sending them would show as a change on every plan."
+  }
+}
+
+run "a_passkey_campaign_uses_the_name_graph_returns" {
+  command = plan
+
+  variables {
+    registration_campaign = { state = "enabled", method = "fido2" }
+  }
+
+  assert {
+    condition     = msgraph_update_resource.policy[0].body.registrationEnforcement.authenticationMethodsRegistrationCampaign.includeTargets[0].targetedAuthenticationMethod == "FIDO2"
+    error_message = "The passkey method should be sent as Graph returns it."
   }
 }
 

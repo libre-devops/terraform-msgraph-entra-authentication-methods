@@ -1,6 +1,10 @@
 locals {
   guid_pattern = "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"
 
+  configurations_url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations"
+
+  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+
   method_ids = {
     email                   = "Email"
     fido2                   = "Fido2"
@@ -159,15 +163,24 @@ locals {
     }
   }
 
+  campaign_is_ours = try(var.registration_campaign.state, "default") != "default"
+
+  # As Graph returns them: it takes any case, and a different one would show as a change.
+  campaign_methods = { microsoftauthenticator = "microsoftAuthenticator", fido2 = "FIDO2" }
+
   policy_body = {
     for k, v in {
       policyMigrationState = var.policy_migration_state
+      # At default Microsoft runs the campaign: it picks the method, to suit the methods that are on,
+      # and the snooze, whatever is sent. So only the state and who is left out are sent then.
       registrationEnforcement = var.registration_campaign == null ? null : {
         authenticationMethodsRegistrationCampaign = {
-          state                = var.registration_campaign.state
-          snoozeDurationInDays = var.registration_campaign.snooze_days
-          includeTargets       = [for g in var.registration_campaign.include_groups : { id = g, targetType = "group", targetedAuthenticationMethod = var.registration_campaign.method }]
-          excludeTargets       = [for g in var.registration_campaign.exclude_groups : { id = g, targetType = "group" }]
+          for kk, vv in {
+            state                = var.registration_campaign.state
+            snoozeDurationInDays = local.campaign_is_ours ? var.registration_campaign.snooze_days : null
+            includeTargets       = local.campaign_is_ours ? [for g in var.registration_campaign.include_groups : { id = g, targetType = "group", targetedAuthenticationMethod = local.campaign_methods[lower(var.registration_campaign.method)] }] : null
+            excludeTargets       = [for g in var.registration_campaign.exclude_groups : { id = g, targetType = "group" }]
+          } : kk => vv if vv != null
         }
       }
     } : k => v if v != null

@@ -20,6 +20,13 @@ Microsoft. It turns nothing off, since switching off a method in a shared test t
 test users out: see the module README for that. Destroying it leaves the methods as applied: run it
 in a test tenant.
 
+To see how it behaves:
+
+1. Apply it, and plan again: no changes. The methods are written one after another.
+2. Change `maximum_lifetime_minutes` to `240`: the plan changes that one method.
+3. Change the pass length in the admin center, and plan: Terraform shows it and puts it back.
+4. Remove a method, and plan: it leaves the state and keeps its settings in the tenant.
+
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
 
 <!-- BEGIN_TF_DOCS -->
@@ -32,6 +39,8 @@ module "authentication_methods" {
   # Stronger methods on, nothing turned off: switching off a method in a shared test tenant can
   # lock its test users out. The module README shows turning SMS and voice off.
   methods = {
+    email = { enabled = true }
+
     fido2 = {
       enabled                   = true
       self_service_registration = true
@@ -43,6 +52,8 @@ module "authentication_methods" {
       show_app_name       = "enabled"
       show_location       = "enabled"
     }
+
+    software_oath = { enabled = true }
 
     # One-time passes for onboarding and recovery, an hour by default and never more than eight.
     temporary_access_pass = {

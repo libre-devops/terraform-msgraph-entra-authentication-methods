@@ -28,37 +28,11 @@ data "msgraph_resource" "methods_policy" {
     configurations = "authenticationMethodConfigurations[].{id: id, state: state}"
   }
 
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+  retry = local.retry
 
   timeouts {
     read = var.timeouts.read
   }
-}
-
-# Each method given, written to its configuration in the policy.
-resource "msgraph_update_resource" "method" {
-  for_each = local.method_bodies
-
-  url                     = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/${each.key}"
-  api_version             = var.api_version
-  body                    = each.value
-  update_method           = "PATCH"
-  ignore_missing_property = true
-
-  response_export_values = {
-    state = "state"
-  }
-
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
-
-  timeouts {
-    create = var.timeouts.create
-    delete = var.timeouts.delete
-    read   = var.timeouts.read
-    update = var.timeouts.update
-  }
-
-  depends_on = [terraform_data.guard]
 }
 
 # The policy's own settings: the registration campaign and the migration state. Written after the
@@ -76,7 +50,7 @@ resource "msgraph_update_resource" "policy" {
     policy_migration_state = "policyMigrationState"
   }
 
-  retry = var.retry_error_message_regex == null ? null : { error_message_regex = var.retry_error_message_regex }
+  retry = local.retry
 
   timeouts {
     create = var.timeouts.create
@@ -85,5 +59,5 @@ resource "msgraph_update_resource" "policy" {
     update = var.timeouts.update
   }
 
-  depends_on = [msgraph_update_resource.method]
+  depends_on = [msgraph_update_resource.x509_certificate]
 }
