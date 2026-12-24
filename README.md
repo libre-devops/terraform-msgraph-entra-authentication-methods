@@ -126,6 +126,26 @@ Found on a live tenant in December 2026. The module works round both.
 - [`examples/complete`](./examples/complete) - passkeys, Authenticator with its display settings,
   one-time Temporary Access Passes and the registration campaign, with nothing turned off.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `auth_method_sms_and_voice_off` | `msgraph_update_resource` | Set state to disabled for SMS and voice (enabled = false in the Libre DevOps module), because phone numbers can be ported or intercepted. Ignore this while some people cannot use Microsoft Authenticator or passkeys yet. |
+| `auth_method_sms_is_not_the_whole_sign_in` | `msgraph_update_resource` | Set `isUsableForSignIn` to false in every `includeTargets` entry (`usable_for_sign_in` in the Libre DevOps module), so that a phone number alone is not enough to sign in. Ignore this for a group of frontline workers who need it. |
+| `auth_method_authenticator_shows_context` | `msgraph_update_resource` | Set state to enabled in `displayAppInformationRequiredState` and `displayLocationInformationRequiredState` (`show_app_name` and `show_location` in the Libre DevOps module), so that people can see which app and place a sign-in request comes from before they approve it. |
+| `auth_method_temporary_access_pass_used_once` | `msgraph_update_resource` | Set `isUsableOnce` to true, so that a Temporary Access Pass that leaks after its first use is worth nothing. Ignore this if people need one pass for several sign-ins, such as setting up a new computer. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 ## Developing
 
 Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
@@ -136,7 +156,8 @@ just with `brew install just`, or `uv tool add rust-just` then `uv run just <rec
 Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update LibreDevOpsHelpers from
 PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
 `just schema-coverage` (every provider argument and block exposed; needs uv), `just plan`,
-`just apply`, `just destroy`, `just e2e`, `just test`, and `just docs`. Releasing is also `just`:
+`just apply`, `just destroy`, `just e2e`, `just test`, `just policy` (the Terraform policies and
+their tests; needs tfpolicy), and `just docs`. Releasing is also `just`:
 `just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
 Terraform Registry picks up the tag.
 
